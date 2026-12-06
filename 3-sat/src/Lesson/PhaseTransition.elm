@@ -160,7 +160,7 @@ view m =
                 , wiki "Spin glass" "spin glasses"
                 , t ", which also gave a new algorithm, survey propagation. For 3-SAT the exact threshold is still "
                 , em "not proven"
-                , t "; the best rigorous bounds are roughly 3.52 ≤ α ≤ 4.49. For large k, Ding, Sly and Sun proved the physicists right in 2015."
+                , t "; the best rigorous bounds are roughly 3.52 ≤ α ≤ 4.49. For large k, Ding, Sly and Sun proved the physicists right in 2015. For 2-SAT the threshold is known exactly, α = 1, but there it comes without a hard region, as the next chapter explains."
                 ]
             , p [ t "Practical lesson: when people benchmark SAT solvers on random formulas, they pick the threshold density, because elsewhere every solver looks brilliant." ]
             ]

@@ -1,7 +1,7 @@
 module GraphViz exposing
     ( Graph, Node, Edge, Subgraph, Attribute
     , str
-    , graphviz
+    , graphviz, graphvizClickable
     )
 
 {-| Declarative Graphviz rendering using viz-js (trimmed copy of the module
@@ -12,12 +12,14 @@ without a shadow DOM, so page CSS can style the SVG via `class` attributes.
 
 @docs Graph, Node, Edge, Subgraph, Attribute
 @docs str
-@docs graphviz
+@docs graphviz, graphvizClickable
 
 -}
 
 import Html exposing (Html, node)
 import Html.Attributes exposing (attribute, class)
+import Html.Events exposing (on)
+import Json.Decode as D
 import Json.Encode as E
 
 
@@ -112,5 +114,19 @@ graphviz cls graph =
         [ attribute "graph" (E.encode 0 (encodeGraph graph))
         , attribute "engine" "dot"
         , class cls
+        ]
+        []
+
+
+{-| Like `graphviz`, but clicking a node sends its name. The custom element
+fires a `nodeclick` event whose `detail` is the clicked node's name.
+-}
+graphvizClickable : String -> (String -> msg) -> Graph -> Html msg
+graphvizClickable cls toMsg graph =
+    node "graphviz-graph"
+        [ attribute "graph" (E.encode 0 (encodeGraph graph))
+        , attribute "engine" "dot"
+        , class (cls ++ " clickable")
+        , on "nodeclick" (D.map toMsg (D.field "detail" D.string))
         ]
         []

@@ -220,7 +220,7 @@ view m =
                 [ strong "Look at the literals from the current level"
                 , t ", the level of the newest decision. If there are two or more, take the one assigned most recently. It cannot be the decision, which is the oldest assignment at its level, so it was forced. Replace it by the other literals of its reason. This is "
                 , strong "resolution"
-                , t ": from (A ∨ x) and (B ∨ ¬x) derive (A ∨ B). The new clause is still all false and still leads to κ. The cut has moved one step back towards the decisions."
+                , t ", from the previous chapter: the reason (B ∨ x) and the clause (A ∨ ¬x) give (A ∨ B), with the forced variable as pivot. The new clause is still all false and still leads to κ. The cut has moved one step back towards the decisions."
                 ]
             , li []
                 [ strong "Stop when exactly one current-level literal is left."
@@ -300,7 +300,7 @@ view m =
                 , em "every"
                 , t " assignment containing the same root cause, in every future branch. DPLL keeps re-discovering the same contradiction; CDCL hits it once."
                 ]
-            , p [ t "On a random formula of 12 variables the gap is modest. On industrial formulas — with structure, where the same few causes reappear constantly — learning is the difference between seconds and the age of the universe. It is also ", wiki "Proof complexity" "proof-theoretically stronger", t ": with restarts, CDCL can simulate general resolution, while DPLL is stuck with tree-like resolution." ]
+            , p [ t "On a random formula of 12 variables the gap is modest. On industrial formulas — with structure, where the same few causes reappear constantly — learning is the difference between seconds and the age of the universe. It is also ", wiki "Proof complexity" "proof-theoretically stronger", t ": as the resolution chapter explained, CDCL with restarts can simulate general resolution, while DPLL is stuck with tree-like resolution." ]
             ]
         ]
 

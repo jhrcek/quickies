@@ -145,7 +145,7 @@ view m =
             , Ui.stat "after splitting" (String.fromInt three.numVars ++ " v / " ++ String.fromInt (List.length three.clauses) ++ " c")
             ]
         , insight "From any SAT to 3-SAT"
-            [ p [ t "The colouring clauses have 2 or k literals, not exactly 3. That's fine: any long clause (l₁ ∨ l₂ ∨ l₃ ∨ l₄) can be split with a fresh variable y into (l₁ ∨ l₂ ∨ y) ∧ (¬y ∨ l₃ ∨ l₄). Both have the same satisfiability: if some lᵢ is true, choose y to satisfy the other half. This is why “3” is the magic number: 3-SAT is as hard as SAT, while 2-SAT is easy. The last stat counts variables and clauses after splitting every clause longer than 3." ]
+            [ p [ t "The colouring clauses have 2 or k literals, not exactly 3. That's fine: any long clause (l₁ ∨ l₂ ∨ l₃ ∨ l₄) can be split with a fresh variable y into (l₁ ∨ l₂ ∨ y) ∧ (¬y ∨ l₃ ∨ l₄). Both have the same satisfiability: if some lᵢ is true, choose y to satisfy the other half. This is why “3” is the magic number: 3-SAT is as hard as SAT, while 2-SAT, as the previous chapter showed, is easy. The last stat counts variables and clauses after splitting every clause longer than 3." ]
             ]
         , insight "Where encodings run the world"
             [ p [ t "Chip makers check hardware designs by encoding “is there an input that breaks this circuit within k clock cycles?” (", wiki "Model checking" "bounded model checking", t "). Linux package managers such as openSUSE's (via libsolv) resolve dependencies with a SAT solver. Sudoku is 729 variables. And in 2016 a SAT solver settled the ", wiki "Boolean Pythagorean triples problem" "Boolean Pythagorean triples problem", t ", producing a 200-terabyte proof." ]

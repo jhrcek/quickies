@@ -1,4 +1,4 @@
-module Sat.Generate exposing (formula, planted)
+module Sat.Generate exposing (formula, horn, planted)
 
 {-| Random k-SAT instances.
 
@@ -6,6 +6,8 @@ module Sat.Generate exposing (formula, planted)
     clauses picks k distinct variables and random signs.
   - `planted n m k`: same, but only clauses satisfied by a hidden random
     assignment are kept, so the formula is guaranteed satisfiable.
+  - `horn n m`: random Horn clauses (at most one positive literal): a mix
+    of facts, rules with one or two premises, and constraints.
 
 -}
 
@@ -81,3 +83,37 @@ planted n m k =
                 Random.list m (goodClause ())
                     |> Random.map (\cs -> ( Formula n cs, hidden ))
             )
+
+
+horn : Int -> Int -> Generator Formula
+horn n m =
+    let
+        -- (number of premises, has a head)
+        shape =
+            Random.weighted ( 2, ( 0, True ) ) [ ( 4, ( 1, True ) ), ( 5, ( 2, True ) ), ( 2, ( 2, False ) ) ]
+
+        hornClause =
+            shape
+                |> Random.andThen
+                    (\( premises, hasHead ) ->
+                        let
+                            k =
+                                if hasHead then
+                                    premises + 1
+
+                                else
+                                    premises
+                        in
+                        distinctVars n k []
+                            |> Random.map
+                                (\vars ->
+                                    if hasHead then
+                                        List.take 1 vars ++ List.map negate (List.drop 1 vars)
+
+                                    else
+                                        List.map negate vars
+                                )
+                            |> Random.map (List.sortBy abs)
+                    )
+    in
+    Random.list m hornClause |> Random.map (Formula n)

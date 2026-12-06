@@ -195,6 +195,51 @@ graphviz-graph:not(:defined){min-height:120px;background:var(--card);border-radi
 .ig-swatch.k-frontier{background:var(--teal-bg);border:3px solid var(--teal)}
 .ig-swatch.k-resolved{background:var(--amber-bg);border-color:var(--amber);opacity:.35}
 .ig-swatch.k-uip{border:3px double var(--teal)}
+graphviz-graph.clickable .node{cursor:pointer}
+/* resolution: the rule, clause picker, proof graph, DP elimination */
+.rule{width:max-content;max-width:100%;margin:14px auto;padding:10px 18px;text-align:center;line-height:1.5;background:var(--card);border:1px solid var(--rule);border-radius:8px;font-size:15px;overflow-x:auto}
+.picks{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pick{padding:0;border:0;background:none;cursor:pointer;border-radius:9px}
+.pick:disabled{cursor:default}
+.pick.on .clause{outline:3px solid var(--amber);outline-offset:1px}
+.pick:hover:not(:disabled) .clause{border-color:var(--teal)}
+.empty-clause{font:600 15px "JetBrains Mono",monospace;min-width:2.4em;justify-content:center}
+.pg .node path,.pg .node polygon{fill:var(--bg);stroke:var(--ink)}
+.pg .n-derived path,.pg .n-derived polygon{fill:var(--card);stroke:var(--muted);stroke-dasharray:4 2}
+.pg .n-sel path,.pg .n-sel polygon{stroke:var(--amber);stroke-width:3;stroke-dasharray:none}
+.pg .n-empty path,.pg .n-empty polygon{fill:var(--red-bg);stroke:var(--red);stroke-width:2;stroke-dasharray:none}.pg .n-empty text{fill:var(--red);font-weight:700}
+.pg .edge text{fill:var(--muted)}
+.dp-var{display:inline-flex;flex-direction:column;align-items:center;line-height:1.2;padding:4px 10px}
+.dp-occ{font-size:11px;color:var(--muted)}
+.chip.gone{opacity:.4}
+.chip:disabled{cursor:default}
+.bars{display:grid;gap:3px;margin:12px 0;max-width:520px}
+.bar-row{display:grid;grid-template-columns:4.5em 1fr 3.5em;align-items:center;gap:8px;font-size:13px}
+.bar{justify-self:start;height:10px;min-width:2px;border-radius:3px;background:var(--teal)}
+.bar-v{font-variant-numeric:tabular-nums;color:var(--muted);text-align:right}
+/* 2-SAT implication graph */
+.ts .n-lit ellipse{fill:var(--bg);stroke:var(--ink)}
+.ts .n-true ellipse{fill:var(--teal-bg);stroke:var(--teal);stroke-width:2}.ts .n-true text{fill:var(--teal)}
+.ts .n-false ellipse{fill:var(--open);stroke:var(--muted)}.ts .n-false text{fill:var(--muted)}
+.ts .n-reach ellipse{fill:var(--amber-bg);stroke:var(--amber);stroke-width:2}
+.ts .n-sel ellipse{fill:var(--teal-bg);stroke:var(--teal);stroke-width:3}
+.ts .n-clash ellipse{fill:var(--red-bg);stroke:var(--red);stroke-width:3}.ts .n-clash text{fill:var(--red);font-weight:700}
+.ts .n-key ellipse{fill:var(--red-bg);stroke:var(--red);stroke-width:2}.ts .n-key text{fill:var(--red);font-weight:700}
+.ts .n-onpath ellipse{stroke-width:2}
+.ts .scc polygon{fill:none;stroke:var(--teal);stroke-dasharray:4 3}
+.ts .scc-bad polygon{fill:color-mix(in srgb,var(--red-bg) 60%,transparent);stroke:var(--red);stroke-width:2}
+.ts .e-path-a path{stroke:var(--red);stroke-width:2.5}.ts .e-path-a polygon{fill:var(--red);stroke:var(--red)}
+.ts .e-path-b path{stroke:var(--amber);stroke-width:2.5}.ts .e-path-b polygon{fill:var(--amber);stroke:var(--amber)}
+.ts .e-reach path{stroke:var(--amber);stroke-width:2}.ts .e-reach polygon{fill:var(--amber);stroke:var(--amber)}
+.ts .e-plain{opacity:.7}
+.ig-swatch.k-scc{border:1px dashed var(--teal);border-radius:2px}
+.ig-swatch.k-scc-bad{background:var(--red-bg);border:2px solid var(--red);border-radius:2px}
+.ig-swatch.k-path-a{height:4px;border:0;border-radius:2px;background:var(--red)}
+.ig-swatch.k-path-b{height:4px;border:0;border-radius:2px;background:var(--amber)}
+.ig-swatch.k-true{background:var(--teal-bg);border:2px solid var(--teal)}
+.ig-swatch.k-false{background:var(--open);border-color:var(--muted)}
+.ig-swatch.k-reach{background:var(--amber-bg);border:2px solid var(--amber)}
+.ig-swatch.k-clash{background:var(--red-bg);border:3px solid var(--red)}
 /* pager */
 .pager{display:flex;justify-content:space-between;gap:10px;margin-top:36px;padding-top:18px;border-top:1px solid var(--ink)}
 @media(max-width:600px){.stat-v{font-size:19px}.tt{font-size:14px}.res-label{min-width:0;width:100%}.grid32 .cell{font-size:9px}.lit{font-size:14px}}
@@ -211,7 +256,19 @@ graphviz-graph:not(:defined){min-height:120px;background:var(--card);border-radi
   const vizPromise = Viz.instance();
   class GraphvizGraph extends HTMLElement {
     static get observedAttributes() { return ['graph', 'engine']; }
-    connectedCallback() { this.render(); }
+    connectedCallback() {
+      if (!this._listening) {
+        this._listening = true;
+        // Report clicks on nodes as a 'nodeclick' event carrying the node's name
+        // (Graphviz writes it into the node's <title>).
+        this.addEventListener('click', (event) => {
+          const node = event.target.closest && event.target.closest('g.node');
+          const title = node && node.querySelector('title');
+          if (title) this.dispatchEvent(new CustomEvent('nodeclick', { detail: title.textContent }));
+        });
+      }
+      this.render();
+    }
     attributeChangedCallback(name, oldValue, newValue) { if (oldValue !== newValue && this.isConnected) this.render(); }
     async render() {
       const graph = this.getAttribute('graph');

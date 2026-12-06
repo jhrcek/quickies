@@ -159,11 +159,11 @@ view m =
                 , em "most recent"
                 , t " decision. But the real culprit may be a decision made ten levels earlier. DPLL then flips decision 10, fails, flips 9, fails, … re-exploring the same doomed territory over and over. It also forgets everything it learned the moment it backtracks."
                 ]
-            , p [ t "Both problems have one fix: when a conflict happens, work out which decisions actually caused it, and remember that. That is the next step." ]
+            , p [ t "Both problems have one fix: when a conflict happens, work out which decisions actually caused it, and remember that. The tool for that job is resolution, the reasoning rule the 1960 procedure was built on, so the next chapter takes a short detour through it." ]
             , p [ t "(The original DPLL also had a pure-literal rule: a variable occurring with only one sign can be set to satisfy all its clauses. It is omitted here, as in most modern solvers, because it is expensive to maintain and rarely pays off.)" ]
             ]
         , insight "An UNSAT run is a proof"
-            [ p [ t "When DPLL answers UNSAT, its search tree is a certificate: every leaf is a falsified clause, every branch covers both values of a variable. Read bottom-up, it is a resolution proof that the formula has no solution. Short proofs ⇔ fast runs, and some formulas (the ", wiki "Pigeonhole principle" "pigeonhole principle", t ", famously) only have exponentially long resolution proofs — so no DPLL-style solver can be fast on them." ]
+            [ p [ t "When DPLL answers UNSAT, its search tree is a certificate: every leaf is a falsified clause, every branch covers both values of a variable. Read bottom-up, it is a resolution proof that the formula has no solution. Short proofs ⇔ fast runs, and some formulas (the ", wiki "Pigeonhole principle" "pigeonhole principle", t ", famously) only have exponentially long resolution proofs — so no DPLL-style solver can be fast on them. The next chapter looks at resolution in its own right." ]
             ]
         ]
 

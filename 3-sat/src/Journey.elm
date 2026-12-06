@@ -18,16 +18,18 @@ type Step
     | Backtracking
     | UnitPropagation
     | Dpll
+    | Resolution
     | Cdcl
     | LocalSearch
     | PhaseTransition
+    | Tractable
     | Reductions
     | Beyond
 
 
 all : List Step
 all =
-    [ Welcome, Literals, Clauses, Formulas, BruteForce, Backtracking, UnitPropagation, Dpll, Cdcl, LocalSearch, PhaseTransition, Reductions, Beyond ]
+    [ Welcome, Literals, Clauses, Formulas, BruteForce, Backtracking, UnitPropagation, Dpll, Resolution, Cdcl, LocalSearch, PhaseTransition, Tractable, Reductions, Beyond ]
 
 
 index : Step -> Int
@@ -57,20 +59,26 @@ index s =
         Dpll ->
             7
 
-        Cdcl ->
+        Resolution ->
             8
 
-        LocalSearch ->
+        Cdcl ->
             9
 
-        PhaseTransition ->
+        LocalSearch ->
             10
 
-        Reductions ->
+        PhaseTransition ->
             11
 
-        Beyond ->
+        Tractable ->
             12
+
+        Reductions ->
+            13
+
+        Beyond ->
+            14
 
 
 type alias Info =
@@ -107,6 +115,9 @@ info s =
         Dpll ->
             Info "DPLL: search plus propagation" "DPLL" "dpll"
 
+        Resolution ->
+            Info "Interlude: resolution" "Resolution" "resolution"
+
         Cdcl ->
             Info "CDCL: learning from conflicts" "CDCL" "cdcl"
 
@@ -115,6 +126,9 @@ info s =
 
         PhaseTransition ->
             Info "The phase transition" "Phase transition" "phase"
+
+        Tractable ->
+            Info "Islands of tractability: 2-SAT and Horn" "Easy cases" "easy"
 
         Reductions ->
             Info "Everything becomes SAT" "Reductions" "reductions"

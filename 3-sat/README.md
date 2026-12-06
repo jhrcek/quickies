@@ -1,14 +1,15 @@
 # 3-SAT, step by step
 
-An interactive, front-end-only Elm app that teaches how 3-SAT is solved, in 13 steps:
+An interactive, front-end-only Elm app that teaches how 3-SAT is solved, in 15 steps:
 literals → clauses → formulas → brute force → backtracking → unit propagation → DPLL →
-CDCL (1UIP learning, backjumping) → WalkSAT → the phase transition → reductions → real solvers.
+resolution → CDCL (1UIP learning, backjumping) → WalkSAT → the phase transition →
+easy cases (2-SAT, Horn-SAT) → reductions → real solvers.
 
 ## Layout
 
 ```
 src/Sat/        pure solver core (no UI): Formula, Propagate, Trail, Dpll, Cdcl,
-                WalkSat, Backtrack, Generate, Encode
+                WalkSat, Backtrack, Generate, Encode, Resolution, TwoSat, Horn
 src/Lesson/     one module per step: Model / Msg / init / update / view (+ subscriptions)
 src/Journey.elm the ordered step registry (exhaustive `case`s keep it consistent)
 src/Main.elm    wiring only: routes messages to lessons, hash routing via ports

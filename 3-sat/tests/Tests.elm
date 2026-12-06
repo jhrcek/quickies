@@ -14,6 +14,8 @@ import Expect
 import Fuzz exposing (Fuzzer)
 import Journey
 import Lesson.Cdcl
+import Lesson.Resolution
+import Lesson.Tractable
 import Random
 import Sat.Backtrack as Backtrack
 import Sat.Cdcl as Cdcl
@@ -21,8 +23,11 @@ import Sat.Dpll as Dpll
 import Sat.Encode as Encode
 import Sat.Formula as F exposing (Formula)
 import Sat.Generate as Generate
+import Sat.Horn as Horn
 import Sat.Propagate as P
+import Sat.Resolution as Resolution
 import Sat.Trail as Trail
+import Sat.TwoSat as TwoSat
 import Sat.WalkSat as WalkSat
 import Test exposing (Test, describe, fuzz, fuzz2, test)
 
@@ -51,6 +56,30 @@ hardFormula =
             Random.step (Generate.formula n (round (4.3 * toFloat n)) 3) (Random.initialSeed seed) |> Tuple.first
         )
         (Fuzz.intRange 5 9)
+        (Fuzz.intRange 0 1000000)
+
+
+{-| Random 2-CNF, dense enough to be unsatisfiable fairly often.
+-}
+twoCnf : Fuzzer Formula
+twoCnf =
+    Fuzz.map3
+        (\n m seed ->
+            Random.step (Generate.formula n m (min n 2)) (Random.initialSeed seed) |> Tuple.first
+        )
+        (Fuzz.intRange 1 7)
+        (Fuzz.intRange 0 16)
+        (Fuzz.intRange 0 1000000)
+
+
+hornFormula : Fuzzer Formula
+hornFormula =
+    Fuzz.map3
+        (\n m seed ->
+            Random.step (Generate.horn n m) (Random.initialSeed seed) |> Tuple.first
+        )
+        (Fuzz.intRange 3 7)
+        (Fuzz.intRange 0 16)
         (Fuzz.intRange 0 1000000)
 
 
@@ -228,6 +257,149 @@ suite =
                     firstLearned (Cdcl.init Lesson.Cdcl.example)
                         |> Maybe.map (\an -> ( List.length an.resolutions, an.uip, ( an.fromLevel, an.backjumpTo ) ))
                         |> Expect.equal (Just ( 3, -5, ( 4, 1 ) ))
+            ]
+        , describe "Resolution"
+            [ fuzz smallFormula "a resolvent is implied by its two parents" <|
+                \f ->
+                    case f.clauses of
+                        a :: b :: _ ->
+                            case Resolution.resolve a b of
+                                Ok r ->
+                                    F.models { f | clauses = [ a, b ] }
+                                        |> List.all (\m -> F.isSatisfiedBy m r.clause)
+                                        |> Expect.equal True
+
+                                Err _ ->
+                                    Expect.pass
+
+                        _ ->
+                            Expect.pass
+            , fuzz anyFormula "eliminating a variable preserves satisfiability" <|
+                \f ->
+                    bruteSat { f | clauses = (Resolution.eliminate 1 f.clauses).clauses }
+                        |> Expect.equal (bruteSat f)
+            , fuzz smallFormula "eliminating every variable decides the formula, and rebuilds a model" <|
+                \f ->
+                    let
+                        eliminations =
+                            List.foldl
+                                (\v acc ->
+                                    let
+                                        current =
+                                            List.head acc |> Maybe.map .clauses |> Maybe.withDefault f.clauses
+                                    in
+                                    Resolution.eliminate v current :: acc
+                                )
+                                []
+                                (List.range 1 f.numVars)
+
+                        final =
+                            List.head eliminations |> Maybe.map .clauses |> Maybe.withDefault f.clauses
+                    in
+                    if List.member [] final then
+                        bruteSat f |> Expect.equal False
+
+                    else
+                        ( final, F.satisfies f (Resolution.rebuildModel f.numVars eliminations) )
+                            |> Expect.equal ( [], True )
+            , test "every playground puzzle is unsatisfiable" <|
+                \_ -> Lesson.Resolution.puzzles |> List.map (.formula >> bruteSat) |> Expect.equal [ False, False, False ]
+            ]
+        , describe "2-SAT"
+            [ test "the lesson's example is unsatisfiable because of x₁" <|
+                \_ ->
+                    case TwoSat.solve Lesson.Tractable.twoSatExample of
+                        Err c ->
+                            ( c.var, List.length c.toNeg, List.length c.toPos ) |> Expect.equal ( 1, 3, 2 )
+
+                        Ok _ ->
+                            Expect.fail "expected UNSAT"
+            , fuzz twoCnf "agrees with brute force, and models are real" <|
+                \f ->
+                    case TwoSat.solve f of
+                        Ok a ->
+                            F.satisfies f a |> Expect.equal True
+
+                        Err _ ->
+                            bruteSat f |> Expect.equal False
+            , fuzz twoCnf "a contradiction is a real cycle through x and ¬x" <|
+                \f ->
+                    let
+                        validEdge e =
+                            List.member e.clause f.clauses
+                                && List.member (negate e.from) e.clause
+                                && List.member e.to e.clause
+
+                        validPath start goal es =
+                            case es of
+                                [] ->
+                                    False
+
+                                first :: _ ->
+                                    (first.from == start)
+                                        && (List.reverse es |> List.head |> Maybe.map .to)
+                                        == Just goal
+                                        && List.all validEdge es
+                                        && List.all identity (List.map2 (\e1 e2 -> e1.to == e2.from) es (List.drop 1 es))
+                    in
+                    case TwoSat.solve f of
+                        Err c ->
+                            (validPath c.var (negate c.var) c.toNeg && validPath (negate c.var) c.var c.toPos)
+                                |> Expect.equal True
+
+                        Ok _ ->
+                            Expect.pass
+            , fuzz twoCnf "components are listed in topological order" <|
+                \f ->
+                    let
+                        g =
+                            TwoSat.build f
+
+                        comps =
+                            TwoSat.components g
+
+                        indexOf l =
+                            comps |> List.indexedMap Tuple.pair |> List.filter (\( _, c ) -> List.member l c) |> List.head |> Maybe.map Tuple.first
+                    in
+                    g.edges
+                        |> List.all (\e -> Maybe.map2 (<=) (indexOf e.from) (indexOf e.to) == Just True)
+                        |> Expect.equal True
+            ]
+        , describe "Horn-SAT"
+            [ test "the lesson's example has least model x₁..x₄, and gets stuck once broken" <|
+                \_ ->
+                    let
+                        f =
+                            Lesson.Tractable.hornExample
+
+                        s =
+                            Horn.run f
+
+                        broken =
+                            Horn.run { f | clauses = f.clauses ++ [ [ 5, 6 ] ] }
+                    in
+                    ( ( s.status, Dict.filter (\_ b -> b) s.assignment |> Dict.keys ), broken.status )
+                        |> Expect.equal ( ( Horn.Sat, [ 1, 2, 3, 4 ] ), Horn.GaveUp )
+            , fuzz hornFormula "generated clauses are Horn" <|
+                \f -> List.all Horn.isHorn f.clauses |> Expect.equal True
+            , fuzz hornFormula "forward chaining agrees with brute force and finds the least model" <|
+                \f ->
+                    let
+                        s =
+                            Horn.run f
+                    in
+                    case s.status of
+                        Horn.Sat ->
+                            ( F.satisfies f s.assignment
+                            , F.models f |> List.all (\m -> extends (Dict.filter (\_ b -> b) s.assignment) m)
+                            )
+                                |> Expect.equal ( True, True )
+
+                        Horn.Unsat ->
+                            bruteSat f |> Expect.equal False
+
+                        _ ->
+                            Expect.fail "Horn formula did not finish"
             ]
         , describe "Backtracking"
             [ fuzz anyFormula "finds exactly the brute-force models" <|

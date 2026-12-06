@@ -21,6 +21,8 @@ import Lesson.Literals as Literals
 import Lesson.LocalSearch as LocalSearch
 import Lesson.PhaseTransition as PhaseTransition
 import Lesson.Reductions as Reductions
+import Lesson.Resolution as Resolution
+import Lesson.Tractable as Tractable
 import Lesson.UnitPropagation as UnitPropagation
 import Lesson.Welcome as Welcome
 import Random
@@ -45,9 +47,11 @@ type alias Model =
     , backtracking : Backtracking.Model
     , unitPropagation : UnitPropagation.Model
     , dpll : Dpll.Model
+    , resolution : Resolution.Model
     , cdcl : Cdcl.Model
     , localSearch : LocalSearch.Model
     , phase : PhaseTransition.Model
+    , tractable : Tractable.Model
     , reductions : Reductions.Model
     }
 
@@ -62,9 +66,11 @@ type Msg
     | BacktrackingMsg Backtracking.Msg
     | UnitPropagationMsg UnitPropagation.Msg
     | DpllMsg Dpll.Msg
+    | ResolutionMsg Resolution.Msg
     | CdclMsg Cdcl.Msg
     | LocalSearchMsg LocalSearch.Msg
     | PhaseMsg PhaseTransition.Msg
+    | TractableMsg Tractable.Msg
     | ReductionsMsg Reductions.Msg
 
 
@@ -85,7 +91,7 @@ init : Flags -> ( Model, Cmd Msg )
 init flags =
     let
         seeds =
-            Random.step (Random.list 10 Random.independentSeed) (Random.initialSeed flags.seed)
+            Random.step (Random.list 12 Random.independentSeed) (Random.initialSeed flags.seed)
                 |> Tuple.first
 
         seed i =
@@ -99,9 +105,11 @@ init flags =
       , backtracking = Backtracking.init (seed 2)
       , unitPropagation = UnitPropagation.init (seed 3)
       , dpll = Dpll.init (seed 4)
+      , resolution = Resolution.init (seed 8)
       , cdcl = Cdcl.init (seed 5)
       , localSearch = LocalSearch.init (seed 6)
       , phase = PhaseTransition.init (seed 7)
+      , tractable = Tractable.init (seed 9)
       , reductions = Reductions.init
       }
     , Cmd.none
@@ -146,6 +154,12 @@ update msg m =
         DpllMsg sub ->
             ( { m | dpll = Dpll.update sub m.dpll }, Cmd.none )
 
+        ResolutionMsg sub ->
+            ( { m | resolution = Resolution.update sub m.resolution }, Cmd.none )
+
+        TractableMsg sub ->
+            ( { m | tractable = Tractable.update sub m.tractable }, Cmd.none )
+
         CdclMsg sub ->
             ( { m | cdcl = Cdcl.update sub m.cdcl }, Cmd.none )
 
@@ -185,6 +199,9 @@ subscriptions m =
             LocalSearch ->
                 Sub.map LocalSearchMsg (LocalSearch.subscriptions m.localSearch)
 
+            Tractable ->
+                Sub.map TractableMsg (Tractable.subscriptions m.tractable)
+
             _ ->
                 Sub.none
         ]
@@ -217,6 +234,9 @@ lessonView m =
         Dpll ->
             Html.map DpllMsg (Dpll.view m.dpll)
 
+        Resolution ->
+            Html.map ResolutionMsg (Resolution.view m.resolution)
+
         Cdcl ->
             Html.map CdclMsg (Cdcl.view m.cdcl)
 
@@ -225,6 +245,9 @@ lessonView m =
 
         PhaseTransition ->
             Html.map PhaseMsg (PhaseTransition.view m.phase)
+
+        Tractable ->
+            Html.map TractableMsg (Tractable.view m.tractable)
 
         Reductions ->
             Html.map ReductionsMsg (Reductions.view m.reductions)

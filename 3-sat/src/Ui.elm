@@ -22,6 +22,7 @@ module Ui exposing
     , t
     , varName
     , varToggles
+    , viewClause
     , viewClauses
     , viewLit
     , wiki

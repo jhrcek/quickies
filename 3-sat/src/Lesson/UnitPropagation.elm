@@ -199,14 +199,14 @@ view m =
                 , wiki "2-satisfiability" "two literals per clause"
                 , t ", (a ∨ b) is the pair of implications ¬a → b and ¬b → a: one false literal immediately forces the other. Collect those arrows into the "
                 , wiki "Implication graph" "implication graph"
-                , t ", and the formula is unsatisfiable exactly when some x and ¬x reach each other — checkable in linear time (Aspvall, Plass and Tarjan, 1979)."
+                , t ", and the formula is unsatisfiable exactly when some x and ¬x reach each other — checkable in linear time (Aspvall, Plass and Tarjan, 1979). The Easy cases chapter, later on, lets you explore that graph."
                 ]
             , p
                 [ t "A 3-clause stays silent until "
                 , em "two"
                 , t " of its literals are false. Propagation alone gets stuck, and somebody has to guess. That one extra literal is the gap between linear time and NP-completeness."
                 ]
-            , p [ t "2-SAT is not the only island of tractability. For ", wiki "Horn-satisfiability" "Horn formulas", t " (at most one positive literal per clause) unit propagation alone is a complete decision procedure: propagate from the empty assignment, and if there is no conflict, setting every remaining variable to F gives a model. ", wiki "Schaefer's dichotomy theorem" "Schaefer's dichotomy theorem", t " (1978) says this is the whole story for Boolean constraint satisfaction: a constraint language is polynomial if it falls into one of six classes (Horn, dual-Horn, 2-CNF, affine, 0-valid, 1-valid) and NP-complete otherwise." ]
+            , p [ t "2-SAT is not the only island of tractability. For ", wiki "Horn-satisfiability" "Horn formulas", t " (at most one positive literal per clause) unit propagation alone decides the formula, too. Both get a chapter of their own later." ]
             ]
         , insight "Making it fast: watched literals"
             [ p [ t "Real solvers spend most of their time propagating. After every assignment, decided or forced, they must find out whether some clause just became unit or conflicting. The naive way is to re-check every clause after each assignment, which is hopeless with millions of clauses. Even checking only the clauses that contain the newly falsified literal wastes effort: most of them still have several unassigned literals, so nothing can follow from them yet." ]
