@@ -306,7 +306,9 @@ view m =
         , p
             [ t "Literals that all reach each other form a "
             , wiki "Strongly connected component" "strongly connected component"
-            , t " (SCC), and they must all get the same value. So the algorithm is: compute the SCCs (linear time, with Tarjan's algorithm). If some x and ¬x share one, the answer is UNSAT. Otherwise list the components in "
+            , t " (SCC), and they must all get the same value. So the algorithm is: compute the SCCs (linear time, with "
+            , wiki "Tarjan%27s strongly connected components algorithm" "Tarjan's algorithm"
+            , t "). If some x and ¬x share one, the answer is UNSAT. Otherwise list the components in "
             , wiki "Topological sorting" "topological order"
             , t ", so that all arrows point forwards, and make a literal true when its component comes after its complement's. Then no arrow leads from a true literal to a false one, so every clause is satisfied."
             ]
