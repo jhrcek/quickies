@@ -1,4 +1,4 @@
-module Sat.Generate exposing (formula, horn, planted)
+module Sat.Generate exposing (formula, horn, planted, unsatisfiable)
 
 {-| Random k-SAT instances.
 
@@ -6,6 +6,9 @@ module Sat.Generate exposing (formula, horn, planted)
     clauses picks k distinct variables and random signs.
   - `planted n m k`: same, but only clauses satisfied by a hidden random
     assignment are kept, so the formula is guaranteed satisfiable.
+  - `unsatisfiable n m k`: uniform random formulas, redrawn until one has
+    no model. Checked by brute force, so only for small n, and m/n should
+    be near or above the threshold (about 4.27 for 3-SAT) or it rarely ends.
   - `horn n m`: random Horn clauses (at most one positive literal): a mix
     of facts, rules with one or two premises, and constraints.
 
@@ -83,6 +86,24 @@ planted n m k =
                 Random.list m (goodClause ())
                     |> Random.map (\cs -> ( Formula n cs, hidden ))
             )
+
+
+unsatisfiable : Int -> Int -> Int -> Generator Formula
+unsatisfiable n m k =
+    Random.map (firstUnsat (formula n m k)) Random.independentSeed
+
+
+firstUnsat : Generator Formula -> Random.Seed -> Formula
+firstUnsat gen seed0 =
+    let
+        ( f, seed ) =
+            Random.step gen seed0
+    in
+    if List.any (F.satisfies f) (F.allAssignments f.numVars) then
+        firstUnsat gen seed
+
+    else
+        f
 
 
 horn : Int -> Int -> Generator Formula

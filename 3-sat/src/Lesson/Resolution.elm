@@ -1,4 +1,4 @@
-module Lesson.Resolution exposing (Model, Msg, init, puzzles, update, view)
+module Lesson.Resolution exposing (Model, Msg, dpExample, init, puzzles, update, view)
 
 import Dict
 import GraphViz as G exposing (str)
@@ -8,7 +8,7 @@ import Html.Events exposing (onClick)
 import Random
 import Sat.Formula as F exposing (Clause, Formula)
 import Sat.Generate as Gen
-import Sat.Resolution as R exposing (Elimination)
+import Sat.Resolution as R exposing (Elimination, PairTable)
 import Ui exposing (em, insight, p, strong, t, wiki)
 import Undo
 
@@ -96,12 +96,14 @@ type alias Dp =
     , past : List DpState
     , formula : Formula
     , seed : Random.Seed
+    , selected : Maybe Int
     }
 
 
 type alias Model =
     { playground : Playground
     , dp : Dp
+    , dpMaximized : Bool
     }
 
 
@@ -112,12 +114,14 @@ type Msg
     | ProofBack
     | ProofReset
     | ToggleHint
-    | Eliminate Int
+    | SelectVar Int
+    | EliminateSelected
     | EliminateCheapest
     | DpBack
     | DpReset
-    | DpNew
+    | DpNewUnsat
     | DpNewSat
+    | ToggleDpMaximized
 
 
 dpN : Int
@@ -138,6 +142,7 @@ init seed0 =
     in
     { playground = freshPlayground 0
     , dp = freshDp formula seed
+    , dpMaximized = False
     }
 
 
@@ -148,7 +153,7 @@ freshPlayground i =
 
 freshDp : Formula -> Random.Seed -> Dp
 freshDp f seed =
-    { state = { clauses = List.map R.normalize f.clauses, eliminations = [] }, past = [], formula = f, seed = seed }
+    { state = { clauses = List.map R.normalize f.clauses, eliminations = [] }, past = [], formula = f, seed = seed, selected = Nothing }
 
 
 allClauses : Playground -> List Clause
@@ -194,27 +199,45 @@ update msg m =
         ToggleHint ->
             { m | playground = { pg | showHint = not pg.showHint } }
 
-        Eliminate v ->
-            { m | dp = Undo.advance (eliminate v) dp }
+        SelectVar v ->
+            { m
+                | dp =
+                    { dp
+                        | selected =
+                            if dp.selected == Just v then
+                                Nothing
+
+                            else
+                                Just v
+                    }
+            }
+
+        EliminateSelected ->
+            case dp.selected of
+                Just v ->
+                    { m | dp = Undo.advance (eliminate v) { dp | selected = Nothing } }
+
+                Nothing ->
+                    m
 
         EliminateCheapest ->
             case cheapest dp.state.clauses of
                 Just v ->
-                    { m | dp = Undo.advance (eliminate v) dp }
+                    { m | dp = Undo.advance (eliminate v) { dp | selected = Nothing } }
 
                 Nothing ->
                     m
 
         DpBack ->
-            { m | dp = Undo.back dp }
+            { m | dp = Undo.back { dp | selected = Nothing } }
 
         DpReset ->
             { m | dp = freshDp dp.formula dp.seed }
 
-        DpNew ->
+        DpNewUnsat ->
             let
                 ( f, seed ) =
-                    Random.step (Gen.formula dpN dpM 3) dp.seed
+                    Random.step (Gen.unsatisfiable dpN dpM 3) dp.seed
             in
             { m | dp = freshDp f seed }
 
@@ -224,6 +247,9 @@ update msg m =
                     Random.step (Gen.planted dpN dpM 3) dp.seed
             in
             { m | dp = freshDp f seed }
+
+        ToggleDpMaximized ->
+            { m | dpMaximized = not m.dpMaximized }
 
 
 pick : Clause -> Playground -> Playground
@@ -378,8 +404,24 @@ view m =
             , wiki "Davis–Putnam algorithm" "Davis–Putnam procedure"
             , t " mentioned in the DPLL chapter. Pick a variable x. Add every resolvent of a clause containing x with a clause containing ¬x, then delete all clauses that mention x. The new formula has one variable fewer, and it is satisfiable exactly when the old one was. Repeat until no variables are left. Either □ has appeared (UNSAT), or no clauses are left at all (SAT)."
             ]
-        , p [ t "Eliminate the variables below, in any order. Each button shows how many clauses contain x and how many contain ¬x. Eliminating x deletes those p + q clauses and adds up to p·q resolvents. Tautologies are dropped and duplicates merged." ]
-        , dpView m.dp
+        , p
+            [ t "Picture one elimination as a table. If p clauses contain x and q contain ¬x, there is one row for each of the p and one column for each of the q. Each cell is a pair of clauses that clash on x, so every pair can be resolved on x. Not every pair gives something new, though:"
+            ]
+        , ul []
+            [ li []
+                [ strong "Clash on x only"
+                , t ": a real resolvent. Two cells can give the same clause, and a resolvent can equal a clause that was in the formula all along. Either way it is kept only once. If the parents are the unit clauses (x) and (¬x), the resolvent is □."
+                ]
+            , li []
+                [ strong "Clash on x and on another variable y"
+                , t ": the resolvent contains both y and ¬y. It is a tautology and is dropped. This is the “exactly one variable” rule from above: a pair that clashes on two variables, or on all of them, still resolves on x alone, so it never gives □."
+                ]
+            ]
+        , p [ t "Here x₁ is eliminated from seven clauses. Rows are the clauses with x₁, columns the clauses with ¬x₁, and cells with the same colour hold the same resolvent:" ]
+        , pairTableView (R.pairTable 1 dpExample)
+        , p [ t "Nine pairs leave four new clauses, and the formula shrinks from seven clauses to five. Even (x₂ ∨ x₃ ∨ x₄) isn't needed, because (x₂ ∨ x₄) already implies it. Real preprocessors also delete such ", em "subsumed", t " clauses. The widget below doesn't." ]
+        , p [ t "Now eliminate the variables of a random formula, in any order. Each button shows p / q: how many clauses contain x and how many contain ¬x. Tap a variable to see its table, then eliminate it. That deletes its p + q clauses and adds the distinct resolvents that aren't tautologies, at most p·q of them." ]
+        , dpView m.dpMaximized m.dp
         , insight "Why elimination preserves satisfiability"
             [ p [ t "Every resolvent follows from its parents, so a model of the old formula is a model of the new one. Conversely, take a model of the new formula, which doesn't mention x. If every clause (A ∨ x) already has A true, set x = F: that satisfies all clauses with ¬x too. Otherwise some A is false. Each resolvent (A ∨ B) is in the new formula, so every B from a clause (B ∨ ¬x) is true, and x = T satisfies everything. Doing this for the eliminated variables in reverse order is how the widget above rebuilds a model." ]
             ]
@@ -592,8 +634,214 @@ proofGraph pg =
         ]
 
 
-dpView : Dp -> Html Msg
-dpView dp =
+{-| The worked example for eliminating x₁: three clauses with x₁, three
+with ¬x₁, and one bystander that one of the resolvents duplicates.
+-}
+dpExample : List Clause
+dpExample =
+    [ [ 1, 2 ], [ 1, 3 ], [ 1, -4 ], [ -1, -2 ], [ -1, 4 ], [ -1, 2, 4 ], [ 3, 4 ] ]
+
+
+{-| The p × q grid of pairs resolved when eliminating a variable. Equal
+resolvents share a colour, tautologies are greyed out, and resolvents that
+were already in the formula get a dashed border.
+-}
+pairTableView : PairTable -> Html msg
+pairTableView tbl =
+    let
+        x =
+            Ui.varName tbl.var
+
+        p_ =
+            List.length tbl.positive
+
+        q_ =
+            List.length tbl.negative
+
+        outcomes =
+            List.concat tbl.cells
+
+        derived =
+            List.filterMap
+                (\o ->
+                    case o of
+                        R.Derived c ->
+                            Just c
+
+                        R.Tautology _ ->
+                            Nothing
+                )
+                outcomes
+
+        -- distinct resolvents numbered by first appearance, row by row
+        index =
+            List.foldl
+                (\c d ->
+                    if Dict.member c d then
+                        d
+
+                    else
+                        Dict.insert c (Dict.size d) d
+                )
+                Dict.empty
+                derived
+
+        count c =
+            List.length (List.filter ((==) c) derived)
+
+        old c =
+            List.member c tbl.rest
+
+        cell pc nc o =
+            case o of
+                R.Tautology vs ->
+                    Html.td
+                        [ class "dp-cell dp-taut"
+                        , Html.Attributes.title (pairText pc nc ++ " clash on " ++ String.join " and " (List.map Ui.varName (tbl.var :: vs)) ++ ": a tautology, dropped.")
+                        ]
+                        [ text ("taut. on " ++ String.join ", " (List.map Ui.varName vs)) ]
+
+                R.Derived [] ->
+                    Html.td [ class "dp-cell dp-empty", Html.Attributes.title (pairText pc nc ++ " give □.") ] [ text "□" ]
+
+                R.Derived c ->
+                    let
+                        hue =
+                            String.fromFloat (toFloat (modBy 360 (round (toFloat (Maybe.withDefault 0 (Dict.get c index)) * 137.508))))
+
+                        n =
+                            count c
+                    in
+                    Html.td
+                        [ class "dp-cell dp-res"
+                        , classList [ ( "dp-old", old c ) ]
+                        , style "background-color" ("light-dark(hsl(" ++ hue ++ " 75% 91%), hsl(" ++ hue ++ " 40% 22%))")
+                        , style "border-color" ("light-dark(hsl(" ++ hue ++ " 45% 55%), hsl(" ++ hue ++ " 45% 50%))")
+                        , Html.Attributes.title
+                            (pairText pc nc
+                                ++ " give "
+                                ++ Ui.clauseText c
+                                ++ (if old c then
+                                        ", which was already in the formula."
+
+                                    else
+                                        "."
+                                   )
+                            )
+                        ]
+                        (text (clauseLabel c)
+                            :: (if n > 1 then
+                                    [ span [ class "dp-times" ] [ text ("×" ++ String.fromInt n) ] ]
+
+                                else
+                                    []
+                               )
+                        )
+
+        header c =
+            Html.th [ class "mono" ] [ text (clauseLabel c) ]
+
+        plural k one many =
+            String.fromInt k
+                ++ " "
+                ++ (if k == 1 then
+                        one
+
+                    else
+                        many
+                   )
+    in
+    if p_ == 0 || q_ == 0 then
+        Html.p [ class "caption" ]
+            [ text
+                (x
+                    ++ " occurs only "
+                    ++ (if p_ == 0 then
+                            "negated"
+
+                        else
+                            "positively"
+                       )
+                    ++ ", so there are no pairs to resolve: eliminating it just deletes its "
+                    ++ plural (p_ + q_) "clause" "clauses"
+                    ++ ". This is the pure literal rule from the DPLL chapter."
+                )
+            ]
+
+    else
+        let
+            distinct =
+                Dict.size index
+
+            alreadyThere =
+                Dict.keys index |> List.filter old |> List.length
+
+            added =
+                distinct - alreadyThere
+
+            table =
+                Html.table [ class "dp-table" ]
+                    (Html.tr [] (Html.th [ class "dp-corner mono" ] [ text (x ++ " ╲ ¬" ++ x) ] :: List.map header tbl.negative)
+                        :: List.map2
+                            (\pc row -> Html.tr [] (header pc :: List.map2 (cell pc) tbl.negative row))
+                            tbl.positive
+                            tbl.cells
+                    )
+        in
+        div [ class "fig" ]
+            [ div [ class "dp-scroll" ] [ table ]
+            , div [ class "legend" ]
+                [ span [ class "key k-res" ] [ text "same colour = same resolvent" ]
+                , span [ class "key k-old" ] [ text "already in the formula" ]
+                , span [ class "key k-taut" ] [ text "tautology, dropped" ]
+                ]
+            , Html.p [ class "caption" ]
+                [ text
+                    (String.fromInt p_
+                        ++ " · "
+                        ++ String.fromInt q_
+                        ++ " = "
+                        ++ plural (p_ * q_) "pair" "pairs"
+                        ++ ": "
+                        ++ plural (p_ * q_ - List.length derived) "tautology" "tautologies"
+                        ++ ", "
+                        ++ plural (List.length derived) "resolvent" "resolvents"
+                        ++ ", "
+                        ++ String.fromInt distinct
+                        ++ " distinct"
+                        ++ (if alreadyThere > 0 then
+                                ", " ++ String.fromInt alreadyThere ++ " already in the formula"
+
+                            else
+                                ""
+                           )
+                        ++ ". Eliminating "
+                        ++ x
+                        ++ " removes "
+                        ++ plural (p_ + q_) "clause" "clauses"
+                        ++ " and adds "
+                        ++ String.fromInt added
+                        ++ ": net "
+                        ++ signedInt (added - p_ - q_)
+                        ++ "."
+                        ++ (if List.member [] derived then
+                                " □ is among them, so the formula is unsatisfiable."
+
+                            else
+                                ""
+                           )
+                    )
+                ]
+            ]
+
+
+pairText : Clause -> Clause -> String
+pairText a b =
+    Ui.clauseText a ++ " and " ++ Ui.clauseText b
+
+
+dpView : Bool -> Dp -> Html Msg
+dpView maximized dp =
     let
         s =
             dp.state
@@ -611,8 +859,8 @@ dpView dp =
             in
             button
                 [ class "chip dp-var"
-                , classList [ ( "gone", gone ) ]
-                , onClick (Eliminate v)
+                , classList [ ( "gone", gone ), ( "on", dp.selected == Just v ) ]
+                , onClick (SelectVar v)
                 , Html.Attributes.disabled (gone || done s)
                 ]
                 [ span [ class "mono" ] [ text (Ui.varName v) ]
@@ -637,17 +885,46 @@ dpView dp =
 
         maxCount =
             List.map Tuple.second history |> List.maximum |> Maybe.withDefault 1 |> max 1
-
-        shown =
-            24
     in
-    div []
-        [ div [ class "chooser" ] (span [ class "chooser-l" ] [ text "x: p / q" ] :: List.map varButton vars)
+    div [ class "dp-widget", classList [ ( "max", maximized ) ] ]
+        [ div [ class "dp-bar" ]
+            [ button
+                [ class "btn dp-max"
+                , onClick ToggleDpMaximized
+                , Html.Attributes.title
+                    (if maximized then
+                        "Back to the normal column width"
+
+                     else
+                        "Use the full width of the window"
+                    )
+                ]
+                [ text
+                    (if maximized then
+                        "⤡ Restore"
+
+                     else
+                        "⤢ Maximize"
+                    )
+                ]
+            ]
+        , div [ class "chooser" ] (span [ class "chooser-l" ] [ text "x: p / q" ] :: List.map varButton vars)
         , Ui.row
-            [ Ui.btnIf (not (done s)) "Eliminate cheapest" EliminateCheapest
+            [ case dp.selected of
+                Just v ->
+                    Ui.btnPrimary ("Eliminate " ++ Ui.varName v) EliminateSelected
+
+                Nothing ->
+                    text ""
+            , case ( done s, cheapest s.clauses ) of
+                ( False, Just v ) ->
+                    Ui.btn ("Eliminate cheapest (" ++ Ui.varName v ++ ")") EliminateCheapest
+
+                _ ->
+                    Ui.btnIf False "Eliminate cheapest" EliminateCheapest
             , Ui.btnIf (Undo.canBack dp) "Back" DpBack
             , Ui.btn "Reset" DpReset
-            , Ui.btn "New formula" DpNew
+            , Ui.btn "New unsatisfiable formula" DpNewUnsat
             , Ui.btn "New satisfiable formula" DpNewSat
             ]
         , Ui.eventLine
@@ -672,6 +949,12 @@ dpView dp =
                 [] ->
                     text ("A random 3-SAT formula with " ++ String.fromInt dp.formula.numVars ++ " variables and " ++ String.fromInt (List.length dp.formula.clauses) ++ " clauses. Pick a variable to eliminate.")
             ]
+        , case dp.selected of
+            Just v ->
+                pairTableView (R.pairTable v s.clauses)
+
+            Nothing ->
+                text ""
         , dpBanner dp
         , Ui.stats
             [ Ui.stat "clauses" (String.fromInt (List.length s.clauses))
@@ -689,12 +972,7 @@ dpView dp =
                 )
                 history
             )
-        , Ui.viewClauses Dict.empty (always Ui.NoMark) (List.take shown s.clauses)
-        , if List.length s.clauses > shown then
-            Html.p [ class "caption" ] [ text ("… and " ++ String.fromInt (List.length s.clauses - shown) ++ " more clauses.") ]
-
-          else
-            text ""
+        , Ui.viewClauses Dict.empty (always Ui.NoMark) s.clauses
         ]
 
 

@@ -29,6 +29,7 @@ import Sat.Resolution as Resolution
 import Sat.Trail as Trail
 import Sat.TwoSat as TwoSat
 import Sat.WalkSat as WalkSat
+import Set
 import Test exposing (Test, describe, fuzz, fuzz2, test)
 
 
@@ -302,6 +303,75 @@ suite =
                     else
                         ( final, F.satisfies f (Resolution.rebuildModel f.numVars eliminations) )
                             |> Expect.equal ( [], True )
+            , fuzz anyFormula "each pair-table cell agrees with resolving that pair" <|
+                \f ->
+                    let
+                        tbl =
+                            Resolution.pairTable 1 f.clauses
+
+                        agrees pc nc o =
+                            case ( Resolution.resolve pc nc, o ) of
+                                ( Ok r, Resolution.Derived c ) ->
+                                    r.clause == c
+
+                                ( Err (Resolution.ManyClashes _), Resolution.Tautology _ ) ->
+                                    True
+
+                                _ ->
+                                    False
+                    in
+                    ( List.map List.length tbl.cells
+                    , List.all identity (List.concat (List.map2 (\pc row -> List.map2 (agrees pc) tbl.negative row) tbl.positive tbl.cells))
+                    )
+                        |> Expect.equal ( List.map (always (List.length tbl.negative)) tbl.positive, True )
+            , fuzz anyFormula "eliminating adds exactly the distinct pair-table resolvents not already present" <|
+                \f ->
+                    let
+                        tbl =
+                            Resolution.pairTable 1 f.clauses
+
+                        new =
+                            List.concat tbl.cells
+                                |> List.filterMap
+                                    (\o ->
+                                        case o of
+                                            Resolution.Derived c ->
+                                                Just c
+
+                                            Resolution.Tautology _ ->
+                                                Nothing
+                                    )
+                                |> List.filter (\c -> not (List.member c tbl.rest))
+                                |> dedupe
+                    in
+                    (Resolution.eliminate 1 f.clauses).clauses
+                        |> List.filter (\c -> not (List.member c tbl.rest))
+                        |> List.sort
+                        |> Expect.equal new
+            , test "the Davis–Putnam worked example has 3 tautologies and 5 distinct resolvents, 1 already present" <|
+                \_ ->
+                    let
+                        tbl =
+                            Resolution.pairTable 1 Lesson.Resolution.dpExample
+
+                        derived =
+                            List.concat tbl.cells
+                                |> List.filterMap
+                                    (\o ->
+                                        case o of
+                                            Resolution.Derived c ->
+                                                Just c
+
+                                            Resolution.Tautology _ ->
+                                                Nothing
+                                    )
+                                |> dedupe
+                    in
+                    ( List.length (List.concat tbl.cells) - List.length (List.filter (\o -> List.member o (List.map Resolution.Derived derived)) (List.concat tbl.cells))
+                    , List.length derived
+                    , List.length (List.filter (\c -> List.member c tbl.rest) derived)
+                    )
+                        |> Expect.equal ( 3, 5, 1 )
             , test "every playground puzzle is unsatisfiable" <|
                 \_ -> Lesson.Resolution.puzzles |> List.map (.formula >> bruteSat) |> Expect.equal [ False, False, False ]
             ]
@@ -431,7 +501,13 @@ suite =
                         Expect.pass
             ]
         , describe "Generators"
-            [ fuzz (Fuzz.intRange 0 100000) "planted formulas are satisfied by their hidden assignment" <|
+            [ fuzz (Fuzz.intRange 0 100000) "unsatisfiable formulas have no model" <|
+                \seed ->
+                    Random.step (Generate.unsatisfiable 8 34 3) (Random.initialSeed seed)
+                        |> Tuple.first
+                        |> bruteSat
+                        |> Expect.equal False
+            , fuzz (Fuzz.intRange 0 100000) "planted formulas are satisfied by their hidden assignment" <|
                 \seed ->
                     let
                         ( ( f, hidden ), _ ) =
@@ -539,3 +615,8 @@ groupsOf n =
                     go (List.take n xs :: acc) (List.drop n xs)
     in
     go []
+
+
+dedupe : List comparable -> List comparable
+dedupe xs =
+    Set.toList (Set.fromList xs)
